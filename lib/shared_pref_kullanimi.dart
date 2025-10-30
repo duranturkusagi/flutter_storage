@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_storage/modeller/my_models.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_storage/services/shared_pref_service.dart';
 
 class SharedPreferenceKullanimi extends StatefulWidget {
   const SharedPreferenceKullanimi({super.key});
@@ -15,12 +15,14 @@ class _SharedPreferenceKullanimiState extends State<SharedPreferenceKullanimi> {
   List<Renk> secilenRenkler = [];
   var ogrenciMi = false;
   TextEditingController nameController = TextEditingController();
+  var preferenceService = SharedPreferenceService();
 
   @override
   void initState() {
     super.initState();
-    _verileriOku();
+    verileriOku();
   }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -34,10 +36,9 @@ class _SharedPreferenceKullanimiState extends State<SharedPreferenceKullanimi> {
             ),
           ),
           for (var cinsiyet in Cinsiyet.values)
-          _buildRadioListTiles(cinsiyet, cinsiyet.name),
+            _buildRadioListTiles(cinsiyet, cinsiyet.name),
           const Divider(),
-          for (var renk in Renk.values)
-            _buildCheckboxListTiles(renk),
+          for (var renk in Renk.values) _buildCheckboxListTiles(renk),
           const Divider(),
           SwitchListTile(
             title: const Text("Öğrenci misiniz?"),
@@ -48,35 +49,21 @@ class _SharedPreferenceKullanimiState extends State<SharedPreferenceKullanimi> {
               });
             },
           ),
-          TextButton(onPressed: _verileriKaydet, child: const Text("Kaydet")),
+          TextButton(
+            onPressed: () {
+              var userInformation = UserInformation(
+                name: nameController.text,
+                ogrenciMi: ogrenciMi,
+                cinsiyet: secilenCinsiyet,
+                renkler: secilenRenkler,
+              );
+              preferenceService.verileriKaydet(userInformation);
+            },
+            child: const Text("Kaydet"),
+          ),
         ],
       ),
     );
-  }
-
-  void _verileriKaydet() async{
-    final name = nameController.text;
-    final preferences = await SharedPreferences.getInstance();
-
-    preferences.setString("isim", name);
-    preferences.setBool("ogrenciMi", ogrenciMi);
-    preferences.setInt("cinsiyet", secilenCinsiyet.index);
-    preferences.setStringList("renkler", secilenRenkler.map((e) => e.name).toList());
-  }
-
-  void _verileriOku() async {
-    final preferences = await SharedPreferences.getInstance();
-    final name = preferences.getString("isim") ?? "";
-    final ogrenciMi = preferences.getBool("ogrenciMi") ?? false;
-    final cinsiyetIndex = preferences.getInt("cinsiyet") ?? 0;
-    final renkler = preferences.getStringList("renkler") ?? <String>[];
-
-    setState(() {
-      nameController.text = name;
-      this.ogrenciMi = ogrenciMi;
-      secilenCinsiyet = Cinsiyet.values[cinsiyetIndex];
-      secilenRenkler = renkler.map((e) => Renk.values.firstWhere((r) => r.name == e)).toList();
-    });
   }
 
   Widget _buildCheckboxListTiles(Renk renk) {
@@ -106,5 +93,15 @@ class _SharedPreferenceKullanimiState extends State<SharedPreferenceKullanimi> {
         });
       },
     );
+  }
+  
+  void verileriOku() async{
+    var userInformation = await preferenceService.verileriOku();
+    setState(() {
+      nameController.text = userInformation.name;
+      ogrenciMi = userInformation.ogrenciMi;
+      secilenCinsiyet = userInformation.cinsiyet;
+      secilenRenkler = userInformation.renkler;
+    });
   }
 }
